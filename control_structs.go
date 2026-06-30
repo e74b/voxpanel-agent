@@ -1,7 +1,25 @@
+package main
 
-package main;
+import (
+	amqp "github.com/rabbitmq/amqp091-go"
+)
 
 const LOGIN_REQUEST = "login"
+
+type RPCMessage struct {
+	Type string
+	Body any
+}
+
+type RPCRouting struct {
+	ReplyRoute string
+	CorrelationID string
+}
+
+type ControlState struct {
+	channel *amqp.Channel
+	appState *AppState
+}
 
 type LoginRequest struct {
 	Type string
@@ -12,4 +30,8 @@ type LoginRequest struct {
 type LoginResponse struct {
 	Success bool
 	Name string
+}
+
+type PingResponse struct {
+	Type string
 }

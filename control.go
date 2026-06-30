@@ -7,7 +7,7 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-func negotiateLogin (state *AppState, channel *amqp.Channel, replyQueue string) {
+func negotiateLogin (state *AppState, channel *amqp.Channel, replyQueue string) (<-chan amqp.Delivery) {
 	delivery, err := channel.Consume(replyQueue, "", true, false, false, false, nil)
 	if (err != nil) {
 		state.logger.Panicf("failed to consume control queue:: %s", err)
@@ -50,12 +50,30 @@ func negotiateLogin (state *AppState, channel *amqp.Channel, replyQueue string) 
 	state.agentName = responseData.Name
 	state.logger.Infof("logged in as `%s`", state.agentName)
 	state.lifeCycle <- LOGIN_COMPLETE
+
+	return delivery
+}
+
+func rpcReply (state *ControlState, routing RPCRouting, body any) {
+	rawData, err := json.Marshal(body)
+	if (err != nil) {
+		state.appState.logger.Error("rpc failed to marshall response. response dropped.")
+		return
+	}
+	state.channel.Publish(Config.CONTROL_EXCHANGE, routing.ReplyRoute, false, false, amqp.Publishing{
+		Body: rawData,
+		CorrelationId: routing.CorrelationID,
+	})
 }
 
 func controlChannelHandler (state *AppState) {
 	channel, err := state.rmqConnection.Channel()
 	if (err != nil) {
 		state.logger.Fatalf("failed to open control channel: %s", err)
+	}
+	controlState := ControlState{
+		channel: channel,
+		appState: state,
 	}
 	defer channel.Close()
 
@@ -66,6 +84,22 @@ func controlChannelHandler (state *AppState) {
 	defer channel.QueueDelete(queue.Name, false, false, false)
 
 	state.logger.Info("attempting login")
-	negotiateLogin(state, channel, queue.Name)
+	recvChannel := negotiateLogin(state, channel, queue.Name)
+
+	for message := range recvChannel {
+		var container RPCMessage;
+		routing := RPCRouting{ReplyRoute: message.ReplyTo, CorrelationID: message.CorrelationId}
+		err := json.Unmarshal(message.Body, &container)
+		if (err != nil) {
+			state.logger.Warnf("received invalid message, ignoring")
+			continue
+		}
+		state.logger.Infof("received rpc command `%s`", container.Type)
+
+		switch (container.Type) {
+		case "ping":
+			rpcReply(&controlState, routing, PingResponse{Type: "response"})
+		}
+	}
 
 }
