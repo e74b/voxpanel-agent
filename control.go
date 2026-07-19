@@ -7,13 +7,14 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-func negotiateLogin (state *AppState, channel *amqp.Channel, replyQueue string) (<-chan amqp.Delivery) {
+func attemptLogin(state *AppState, channel *amqp.Channel, replyQueue string) (<-chan amqp.Delivery) {
 	delivery, err := channel.Consume(replyQueue, "", true, false, false, false, nil)
 	if (err != nil) {
 		state.logger.Panicf("failed to consume control queue:: %s", err)
 	}
 	loginRequest := LoginRequest{
 		Type: LOGIN_REQUEST,
+		Uuid: Config.AGENT_UUID,
 		Token: Config.AGENT_TOKEN,
 		Queue: replyQueue,
 	}
@@ -84,7 +85,7 @@ func controlChannelHandler (state *AppState) {
 	defer channel.QueueDelete(queue.Name, false, false, false)
 
 	state.logger.Info("attempting login")
-	recvChannel := negotiateLogin(state, channel, queue.Name)
+	recvChannel := attemptLogin(state, channel, queue.Name)
 
 	for message := range recvChannel {
 		var container RPCMessage;

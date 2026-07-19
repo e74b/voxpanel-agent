@@ -23,6 +23,7 @@ type ControlState struct {
 
 type LoginRequest struct {
 	Type string
+	Uuid string
 	Token string
 	Queue string
 }

@@ -6,6 +6,7 @@ import (
 )
 
 type _Config struct {
+	AGENT_UUID string
 	AGENT_TOKEN string
 	RABBITMQ_URL string
 	PODMAN_SOCKET_URL string
@@ -21,7 +22,14 @@ var Config _Config;
 
 func loadConfig (state *AppState) {
 	godotenv.Load()
-	value, exists := os.LookupEnv("VP_AGENT_TOKEN")
+
+	value, exists := os.LookupEnv("VP_AGENT_UUID")
+	if (!exists) {
+		state.logger.Panic("no agent authentication uuid environment variable specified (`VP_AGENT_UUID`)")
+	}
+	Config.AGENT_UUID = value
+
+	value, exists = os.LookupEnv("VP_AGENT_TOKEN")
 	if (!exists) {
 		state.logger.Panic("no agent authentication token environment variable specified (`VP_AGENT_TOKEN`)")
 	}
