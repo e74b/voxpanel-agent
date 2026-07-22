@@ -36,3 +36,11 @@ type LoginResponse struct {
 type PingResponse struct {
 	Type string
 }
+
+func NewPingResponse () PingResponse {
+	resp := PingResponse{
+		Type: "ping_response",
+	}
+	return resp;
+}
+

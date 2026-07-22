@@ -99,7 +99,7 @@ func controlChannelHandler (state *AppState) {
 
 		switch (container.Type) {
 		case "ping":
-			rpcReply(&controlState, routing, PingResponse{Type: "response"})
+			rpcReply(&controlState, routing, NewPingResponse())
 		}
 	}
 
